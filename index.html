@@ -1,0 +1,1545 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sunshine Maze 3D</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --sun: #f6d7d8;
+      --honey: #d78a96;
+      --orange: #b86f78;
+      --deep-orange: #7d3f47;
+      --cream: #fbf3ee;
+      --leaf: #55a262;
+      --ink: #35211f;
+      --shadow: rgba(88, 52, 47, 0.24);
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #d9a0a4;
+      color: var(--ink);
+    }
+
+    button {
+      border: 0;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .game {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      min-height: 560px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 16%, rgba(255, 255, 255, 0.68) 0 8%, transparent 9%),
+        linear-gradient(145deg, #f8e9e4 0%, #d9a0a4 48%, #a96770 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      z-index: 3;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 4vw, 2.2rem);
+      line-height: 1;
+      color: #fff7f1;
+      text-shadow: 0 3px 0 rgba(73, 43, 38, 0.34), 0 10px 26px rgba(73, 43, 38, 0.34);
+    }
+
+    .title p {
+      margin: 5px 0 0;
+      color: #f9e9e1;
+      font-size: clamp(0.78rem, 2.3vw, 1rem);
+      font-weight: 900;
+      text-shadow: 0 2px 12px rgba(61, 35, 31, 0.44);
+    }
+
+    .stats {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill,
+    .message,
+    .hint-box {
+      border: 2px solid rgba(112, 66, 58, 0.18);
+      border-radius: 8px;
+      background: rgba(251, 243, 238, 0.9);
+      box-shadow: 0 12px 28px var(--shadow);
+      font-weight: 1000;
+    }
+
+    .pill {
+      min-height: 38px;
+      padding: 8px 11px;
+      white-space: nowrap;
+      font-size: 0.92rem;
+    }
+
+    .message {
+      position: absolute;
+      left: 50%;
+      bottom: calc(112px + env(safe-area-inset-bottom));
+      z-index: 4;
+      width: min(620px, calc(100vw - 26px));
+      padding: 12px 14px;
+      transform: translateX(-50%);
+      color: #4a2925;
+      text-align: center;
+      line-height: 1.35;
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .message.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(14px);
+      pointer-events: none;
+    }
+
+    .hint-box {
+      position: absolute;
+      left: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 3;
+      width: min(360px, calc(100vw - 24px));
+      padding: 10px 12px;
+      color: #5a332e;
+      font-size: 0.9rem;
+      line-height: 1.32;
+      pointer-events: none;
+    }
+
+    .joystick {
+      position: absolute;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 5;
+      display: none;
+      left: 14px;
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      border: 2px solid rgba(112, 66, 58, 0.24);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.34) 0 28%, transparent 29%),
+        rgba(251, 243, 238, 0.56);
+      box-shadow: 0 10px 28px var(--shadow);
+      user-select: none;
+      touch-action: none;
+    }
+
+    .joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      display: grid;
+      place-items: center;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(180deg, #f6d7d8, #b86f78);
+      border: 2px solid rgba(112, 66, 58, 0.18);
+      box-shadow: 0 8px 18px var(--shadow);
+      pointer-events: none;
+    }
+
+    .joystick-knob::after {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    .talk-button {
+      position: absolute;
+      left: 50%;
+      bottom: calc(64px + env(safe-area-inset-bottom));
+      z-index: 5;
+      display: none;
+      min-width: min(260px, calc(100vw - 30px));
+      min-height: 52px;
+      padding: 12px 18px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #f6d7d8, #b86f78);
+      border: 3px solid rgba(112, 66, 58, 0.22);
+      box-shadow: 0 10px 0 #7d3f47, 0 20px 28px rgba(80, 45, 41, 0.23);
+      color: #3f2522;
+      transform: translateX(-50%);
+      font-weight: 1000;
+      text-transform: uppercase;
+    }
+
+    .talk-button:active {
+      transform: translateX(-50%) translateY(6px);
+      box-shadow: 0 4px 0 #7d3f47, 0 12px 22px rgba(80, 45, 41, 0.2);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.9) 0 6%, transparent 7%),
+        radial-gradient(circle at 78% 74%, rgba(216, 156, 151, 0.45) 0 11%, transparent 12%),
+        linear-gradient(145deg, rgba(251, 243, 238, 0.96), rgba(212, 153, 147, 0.94));
+    }
+
+    .panel {
+      width: min(620px, 100%);
+      padding: clamp(22px, 5vw, 42px);
+      border: 4px solid rgba(112, 66, 58, 0.24);
+      border-radius: 8px;
+      background: rgba(251, 243, 238, 0.9);
+      box-shadow: 0 24px 60px rgba(80, 45, 41, 0.22);
+      text-align: center;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: clamp(2rem, 9vw, 4.1rem);
+      line-height: 0.96;
+      color: #8f4b55;
+    }
+
+    .panel p {
+      margin: 18px auto 0;
+      max-width: 35rem;
+      color: #55322d;
+      font-size: clamp(1rem, 3vw, 1.2rem);
+      font-weight: 800;
+      line-height: 1.45;
+    }
+
+    .big-button {
+      min-width: min(330px, 100%);
+      min-height: 64px;
+      margin-top: 28px;
+      padding: 16px 26px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #f2c9c7, #b86f78);
+      border: 3px solid rgba(112, 66, 58, 0.24);
+      box-shadow: 0 14px 0 #7d3f47, 0 24px 32px rgba(80, 45, 41, 0.22);
+      color: #3f2522;
+      font-size: clamp(1.15rem, 4vw, 1.62rem);
+      font-weight: 1000;
+      text-transform: uppercase;
+    }
+
+    .big-button:active {
+      transform: translateY(8px);
+      box-shadow: 0 6px 0 #7d3f47, 0 16px 28px rgba(80, 45, 41, 0.2);
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .button-row .big-button {
+      margin-top: 0;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 760px) {
+      .game {
+        min-height: 100dvh;
+      }
+
+      .hud {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .stats {
+        justify-content: flex-start;
+      }
+
+      .joystick {
+        display: block;
+      }
+
+      .hint-box {
+        display: none;
+      }
+    }
+
+    @media (max-height: 690px) {
+      .title p,
+      .hint-box {
+        display: none;
+      }
+
+      .joystick {
+        width: 112px;
+        height: 112px;
+      }
+
+      .joystick-knob {
+        width: 50px;
+        height: 50px;
+      }
+
+      .message {
+        bottom: calc(82px + env(safe-area-inset-bottom));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" aria-label="First-person sunshine maze game">
+    <canvas id="view" aria-label="3D first-person maze view"></canvas>
+
+    <header class="hud">
+      <div class="title">
+        <h1>Sunshine Maze 3D</h1>
+        <p>Clear 3 maze levels, then survive the boss level with Nelly, Pim, and Puk.</p>
+      </div>
+      <div class="stats" aria-live="polite">
+        <span class="pill" id="chestCounter">Treasures 0/5</span>
+        <span class="pill" id="moveCounter">Steps 0</span>
+      </div>
+    </header>
+
+    <div class="hint-box">Computer: W/S move, A/D turn, E talk. Phone: use the buttons. Avoid the pink monsters.</div>
+    <div class="message hidden" id="message"></div>
+    <button class="talk-button" id="talkButton">Talk To Nelly</button>
+
+    <div class="joystick" id="joystick" aria-label="Movement joystick">
+      <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+  </main>
+
+  <div class="overlay" id="startScreen">
+    <section class="panel">
+      <h2>A little 3D treasure maze for you</h2>
+      <p>Walk through three treasure mazes, then unlock the boss door with Nelly, Pim, and Puk waiting at the end.</p>
+      <button class="big-button" id="startButton">Start Adventure</button>
+    </section>
+  </div>
+
+  <div class="overlay hidden" id="winScreen">
+    <section class="panel">
+      <h2>Flower field unlocked</h2>
+      <p id="rewardText">The sky says it best: I love you.</p>
+      <div class="button-row">
+        <button class="big-button" id="againButton">Try Again?</button>
+        <button class="big-button" id="homeButton">Return To Home Page</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="overlay hidden" id="loseScreen">
+    <section class="panel">
+      <h2>You got caught</h2>
+      <p>The pink maze monster caught you. Choose where you want to restart.</p>
+      <div class="button-row">
+        <button class="big-button" id="retryButton">Retry This Level</button>
+        <button class="big-button" id="restartFirstButton">Restart From Level 1</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let maze = [
+      "###############",
+      "#S....#.......#",
+      "#.###.#.#####.#",
+      "#...#...#...#.#",
+      "###.#####.#.#.#",
+      "#...#.....#...#",
+      "#.###.#######.#",
+      "#.....#.......#",
+      "#.#####.#####.#",
+      "#.#...#.....#.#",
+      "#.#.#.#####.#.#",
+      "#...#.....#...#",
+      "#.#######.###.#",
+      "#.......#....E#",
+      "###############"
+    ];
+
+    const chestStart = [
+      { x: 5.5, y: 1.5, hint: "The first chest is down the bright hallway to the east." },
+      { x: 11.5, y: 3.5, hint: "One chest is past the long north corridor, tucked near a little bend." },
+      { x: 1.5, y: 7.5, hint: "A chest waits on the far west path, where the maze feels quiet." },
+      { x: 13.5, y: 9.5, hint: "One chest is near the right edge of the maze, below the garden gate path." },
+      { x: 7.5, y: 13.5, hint: "The last chest sits low in the maze, along the sunny southern hall." }
+    ];
+
+    const monsterStart = [
+      { x: 13.5, y: 7.5 }
+    ];
+
+    const levels = [
+      {
+        name: "Level 1",
+        maze,
+        start: { x: 1.5, y: 1.5, angle: 0 },
+        exit: { x: 13.5, y: 13.5 },
+        chests: chestStart,
+        monsters: [{ x: 13.5, y: 7.5 }],
+        npc: { x: 3.5, y: 1.5 }
+      },
+      {
+        name: "Level 2",
+        maze: [
+          "###############",
+          "#S..#.........#",
+          "###.#.#######.#",
+          "#...#.....#...#",
+          "#.#######.#.###",
+          "#.#.....#.#...#",
+          "#.#.###.#.###.#",
+          "#...#...#.....#",
+          "#.###.#######.#",
+          "#.....#.....#.#",
+          "#####.#.###.#.#",
+          "#.....#...#...#",
+          "#.#######.###.#",
+          "#.........#..E#",
+          "###############"
+        ],
+        start: { x: 1.5, y: 1.5, angle: 0 },
+        exit: { x: 13.5, y: 13.5 },
+        chests: [
+          { x: 3.5, y: 3.5, hint: "This level starts by bending south, then east." },
+          { x: 9.5, y: 5.5, hint: "A chest is hidden around the middle-right corridors." },
+          { x: 1.5, y: 9.5, hint: "One chest waits in the western lower hallway." },
+          { x: 11.5, y: 11.5, hint: "A chest sits near the lower maze turn." }
+        ],
+        monsters: [{ x: 13.5, y: 1.5 }],
+        npc: { x: 3.5, y: 1.5 }
+      },
+      {
+        name: "Level 3",
+        maze: [
+          "###############",
+          "#S......#.....#",
+          "#.#####.#.###.#",
+          "#.....#...#...#",
+          "#####.#####.#.#",
+          "#...#.......#.#",
+          "#.#.#########.#",
+          "#.#.....#.....#",
+          "#.#####.#.#####",
+          "#.....#.#.....#",
+          "#####.#.#####.#",
+          "#.....#.....#.#",
+          "#.#########.#.#",
+          "#...........#E#",
+          "###############"
+        ],
+        start: { x: 1.5, y: 1.5, angle: 0 },
+        exit: { x: 13.5, y: 13.5 },
+        chests: [
+          { x: 7.5, y: 1.5, hint: "Run east along the top before the maze drops." },
+          { x: 11.5, y: 3.5, hint: "One chest is in a little right-side pocket." },
+          { x: 9.5, y: 7.5, hint: "A chest waits after the maze curls down the right side." },
+          { x: 13.5, y: 11.5, hint: "One is in the lower right corridor." },
+          { x: 13.5, y: 10.5, hint: "The last chest is almost at the final gate." }
+        ],
+        monsters: [{ x: 13.5, y: 7.5 }],
+        npc: { x: 3.5, y: 1.5 }
+      },
+      {
+        name: "Boss Level",
+        boss: true,
+        maze,
+        start: { x: 1.5, y: 1.5, angle: 0 },
+        exit: { x: 13.5, y: 13.5 },
+        key: { x: 7.5, y: 13.5 },
+        npc: { x: 3.5, y: 1.5 }
+      }
+    ];
+
+    const canvas = document.querySelector("#view");
+    const ctx = canvas.getContext("2d");
+    const startScreen = document.querySelector("#startScreen");
+    const winScreen = document.querySelector("#winScreen");
+    const loseScreen = document.querySelector("#loseScreen");
+    const startButton = document.querySelector("#startButton");
+    const againButton = document.querySelector("#againButton");
+    const homeButton = document.querySelector("#homeButton");
+    const retryButton = document.querySelector("#retryButton");
+    const restartFirstButton = document.querySelector("#restartFirstButton");
+    const chestCounter = document.querySelector("#chestCounter");
+    const moveCounter = document.querySelector("#moveCounter");
+    const message = document.querySelector("#message");
+    const talkButton = document.querySelector("#talkButton");
+    const joystick = document.querySelector("#joystick");
+    const joystickKnob = document.querySelector("#joystickKnob");
+
+    const fov = Math.PI / 3;
+    const maxDepth = 16;
+    const npc = { x: 3.5, y: 1.5, name: "Nelly" };
+    const nellyDefault = new Image();
+    const nellyTalking = new Image();
+    nellyDefault.src = "nelly_default.png";
+    nellyTalking.src = "nelly_talking.png";
+    const pimPhoto = new Image();
+    const pukPhoto = new Image();
+    pimPhoto.src = "pim.png";
+    pukPhoto.src = "puk.png";
+    const sunPhoto = new Image();
+    sunPhoto.src = "sun_photo.png";
+    let exit = { x: 13.5, y: 13.5 };
+    const keys = {};
+    const joystickState = { active: false, pointerId: null, x: 0, y: 0 };
+    const lookState = { active: false, pointerId: null, lastX: 0 };
+
+    let player;
+    let chests;
+    let monsters;
+    let allies = [];
+    let bossKey;
+    let currentLevelIndex = 0;
+    let bossIntroDone = false;
+    let keyFound = false;
+    let endingMode = false;
+    let endingStartedAt = 0;
+    let steps;
+    let playing = false;
+    let nellyIsTalking = false;
+    let nellyTalkTimer;
+    let activeSpeech = null;
+    let lastFrame = 0;
+    let lastStepMark = { x: 0, y: 0 };
+    let messageTimer;
+
+    function resetGame(levelIndex = 0) {
+      currentLevelIndex = levelIndex;
+      const level = levels[currentLevelIndex];
+      maze = level.maze;
+      exit = { ...level.exit };
+      player = { ...level.start };
+      chests = level.boss ? [] : level.chests.map((chest) => ({ ...chest, found: false }));
+      monsters = level.boss ? [] : level.monsters.map((monster) => ({ ...monster, target: { ...monster } }));
+      bossIntroDone = false;
+      keyFound = false;
+      endingMode = false;
+      bossKey = level.boss ? { ...level.key, found: false } : null;
+      allies = level.boss
+        ? [
+            { x: 3.5, y: 1.5, name: "Nelly", image: "nelly", horns: true, scattered: false, target: { x: 2.5, y: 11.5 } },
+            { x: 2.5, y: 2.5, name: "Pim", image: "pim", horns: true, scattered: false, target: { x: 11.5, y: 3.5 } },
+            { x: 4.5, y: 2.5, name: "Puk", image: "puk", horns: true, scattered: false, target: { x: 11.5, y: 11.5 } }
+          ]
+        : [{ x: level.npc.x, y: level.npc.y, name: "Nelly", image: "nelly", horns: false }];
+      steps = 0;
+      lastStepMark = { x: player.x, y: player.y };
+      playing = true;
+      hideMessage();
+      winScreen.classList.add("hidden");
+      loseScreen.classList.add("hidden");
+      updateHud();
+    }
+
+    function resizeCanvas() {
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * scale);
+      canvas.height = Math.floor(window.innerHeight * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+
+    function isWall(x, y) {
+      return maze[Math.floor(y)]?.[Math.floor(x)] === "#";
+    }
+
+    function distance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function angleTo(target) {
+      return Math.atan2(target.y - player.y, target.x - player.x);
+    }
+
+    function normalizeAngle(angle) {
+      while (angle < -Math.PI) angle += Math.PI * 2;
+      while (angle > Math.PI) angle -= Math.PI * 2;
+      return angle;
+    }
+
+    function canSee(target) {
+      const total = distance(player, target);
+      const samples = Math.max(5, Math.floor(total * 8));
+      for (let i = 1; i < samples; i += 1) {
+        const t = i / samples;
+        const x = player.x + (target.x - player.x) * t;
+        const y = player.y + (target.y - player.y) * t;
+        if (isWall(x, y)) return false;
+      }
+      return true;
+    }
+
+    function tileId(x, y) {
+      return `${x},${y}`;
+    }
+
+    function findNextStep(start, goal) {
+      const startCell = { x: Math.floor(start.x), y: Math.floor(start.y) };
+      const goalCell = { x: Math.floor(goal.x), y: Math.floor(goal.y) };
+      const startId = tileId(startCell.x, startCell.y);
+      const goalId = tileId(goalCell.x, goalCell.y);
+      if (startId === goalId) return { x: goal.x, y: goal.y };
+
+      const queue = [startCell];
+      const previous = new Map([[startId, null]]);
+      const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+      for (let i = 0; i < queue.length; i += 1) {
+        const current = queue[i];
+        if (tileId(current.x, current.y) === goalId) break;
+
+        directions.forEach(([dx, dy]) => {
+          const next = { x: current.x + dx, y: current.y + dy };
+          const id = tileId(next.x, next.y);
+          if (!previous.has(id) && maze[next.y]?.[next.x] !== "#") {
+            previous.set(id, current);
+            queue.push(next);
+          }
+        });
+      }
+
+      if (!previous.has(goalId)) return { x: start.x, y: start.y };
+
+      let step = goalCell;
+      let parent = previous.get(goalId);
+      while (parent && tileId(parent.x, parent.y) !== startId) {
+        step = parent;
+        parent = previous.get(tileId(parent.x, parent.y));
+      }
+
+      return { x: step.x + 0.5, y: step.y + 0.5 };
+    }
+
+    function move(amount) {
+      moveBy(Math.cos(player.angle) * amount, Math.sin(player.angle) * amount);
+    }
+
+    function strafe(amount) {
+      moveBy(Math.cos(player.angle + Math.PI / 2) * amount, Math.sin(player.angle + Math.PI / 2) * amount);
+    }
+
+    function moveBy(dx, dy) {
+      const nextX = player.x + dx;
+      const nextY = player.y + dy;
+      const radius = 0.18;
+
+      if (!isWall(nextX + Math.sign(dx) * radius, player.y)) {
+        player.x = nextX;
+      }
+      if (!isWall(player.x, nextY + Math.sign(dy) * radius)) {
+        player.y = nextY;
+      }
+
+      if (distance(player, lastStepMark) > 0.92) {
+        steps += 1;
+        lastStepMark = { x: player.x, y: player.y };
+        updateHud();
+      }
+    }
+
+    function turn(amount) {
+      player.angle = normalizeAngle(player.angle + amount);
+    }
+
+    function collectNearbyChests() {
+      if (bossKey && !bossKey.found && distance(player, bossKey) < 0.55 && bossIntroDone) {
+        bossKey.found = true;
+        keyFound = true;
+        showMessage("Key found. The green door can open now.");
+        updateHud();
+      }
+
+      chests.forEach((chest) => {
+        if (!chest.found && distance(player, chest) < 0.55) {
+          chest.found = true;
+          showMessage("Treasure collected. That one was practically glowing for you.");
+          updateHud();
+        }
+      });
+    }
+
+    function updateHud() {
+      const found = chests.filter((chest) => chest.found).length;
+      const level = levels[currentLevelIndex];
+      chestCounter.textContent = level.boss
+        ? `Boss key ${keyFound ? "found" : "missing"}`
+        : `${level.name} treasures ${found}/${chests.length}`;
+      moveCounter.textContent = `Steps ${steps}`;
+      updateTalkButton();
+    }
+
+    function canTalkToNpc() {
+      if (!playing || endingMode || isSpeechActive()) return false;
+      return Boolean(getTalkTarget());
+    }
+
+    function updateTalkButton() {
+      const target = canTalkToNpc() ? getTalkTarget() : null;
+      if (target) {
+        talkButton.textContent = `Talk To ${target.name}`;
+        talkButton.style.display = "block";
+      } else {
+        talkButton.style.display = "none";
+      }
+    }
+
+    function isSpeechActive() {
+      return Boolean(activeSpeech && performance.now() < activeSpeech.until);
+    }
+
+    function getTalkTarget() {
+      return allies.find((ally) => {
+        const facingAlly = Math.abs(normalizeAngle(angleTo(ally) - player.angle)) < 0.85;
+        return distance(player, ally) < 2.5 && facingAlly && canSee(ally);
+      });
+    }
+
+    function talkToNelly() {
+      if (isSpeechActive()) return;
+      const target = getTalkTarget();
+      if (!target) {
+        showMessage("Nelly is nearby. Face her and move a little closer to talk.");
+        return;
+      }
+
+      const level = levels[currentLevelIndex];
+      if (level.boss) {
+        if (!bossIntroDone) {
+          bossIntroDone = true;
+          allies.forEach((ally) => {
+            ally.scattered = true;
+          });
+          showCharacterMessage(target, "We borrowed some tiny devil horns for drama. Find the key, unlock the door, and everything will change.");
+        } else if (!keyFound) {
+          showCharacterMessage(target, "The key is somewhere low in the maze. The door will not open without it.");
+        } else {
+          showCharacterMessage(target, "You have the key. Go to the green door.");
+        }
+        updateHud();
+        return;
+      }
+
+      const remaining = chests.filter((chest) => !chest.found);
+      if (!remaining.length) {
+        showCharacterMessage(target, "You found them all. Go to the green gate for your reward.");
+        return;
+      }
+
+      const nearest = remaining.sort((a, b) => distance(player, a) - distance(player, b))[0];
+      const dx = nearest.x - player.x;
+      const dy = nearest.y - player.y;
+      const eastWest = Math.abs(dx) > 1 ? (dx > 0 ? "east" : "west") : "";
+      const northSouth = Math.abs(dy) > 1 ? (dy > 0 ? "south" : "north") : "";
+      const direction = [northSouth, eastWest].filter(Boolean).join(" and ") || "very close";
+      showCharacterMessage(target, `${nearest.hint} From here, try heading ${direction}.`);
+    }
+
+    function showMessage(text) {
+      clearTimeout(messageTimer);
+      message.textContent = text;
+      message.classList.remove("hidden");
+      messageTimer = setTimeout(hideMessage, 5200);
+    }
+
+    function showCharacterMessage(target, text) {
+      clearTimeout(nellyTalkTimer);
+      activeSpeech = {
+        speaker: target.name,
+        text,
+        until: performance.now() + 5200
+      };
+      nellyIsTalking = target.image === "nelly";
+      updateTalkButton();
+      nellyTalkTimer = setTimeout(() => {
+        nellyIsTalking = false;
+        activeSpeech = null;
+        updateTalkButton();
+      }, 5200);
+    }
+
+    function hideMessage() {
+      clearTimeout(messageTimer);
+      message.classList.add("hidden");
+      nellyIsTalking = false;
+      clearTimeout(nellyTalkTimer);
+      activeSpeech = null;
+    }
+
+    function checkWin() {
+      const level = levels[currentLevelIndex];
+      if (level.boss) {
+        if (keyFound && distance(player, exit) < 0.7) {
+          startFlowerEnding();
+        }
+        return;
+      }
+
+      const allFound = chests.every((chest) => chest.found);
+      if (allFound && distance(player, exit) < 0.7) {
+        playing = false;
+        if (currentLevelIndex < 2) {
+          showMessage(`${level.name} complete. Next maze loading.`);
+          setTimeout(() => resetGame(currentLevelIndex + 1), 900);
+        } else {
+          showMessage("Boss level unlocked.");
+          setTimeout(() => resetGame(3), 900);
+        }
+      }
+    }
+
+    function startFlowerEnding() {
+      if (endingMode) return;
+      endingMode = true;
+      playing = false;
+      endingStartedAt = performance.now();
+      allies = [
+        { x: player.x + Math.cos(player.angle) * 2.4 - 0.85, y: player.y + Math.sin(player.angle) * 2.4, name: "Pim", image: "pim", horns: false },
+        { x: player.x + Math.cos(player.angle) * 2.8, y: player.y + Math.sin(player.angle) * 2.8, name: "Nelly", image: "nelly", horns: false },
+        { x: player.x + Math.cos(player.angle) * 2.4 + 0.85, y: player.y + Math.sin(player.angle) * 2.4, name: "Puk", image: "puk", horns: false }
+      ];
+      showMessage("The door opens. Everything turns white...");
+      setTimeout(() => winScreen.classList.remove("hidden"), 5200);
+    }
+
+    function updateMonsters(delta) {
+      monsters.forEach((monster) => {
+        monster.target = findNextStep(monster, player);
+        const dx = monster.target.x - monster.x;
+        const dy = monster.target.y - monster.y;
+        const length = Math.hypot(dx, dy);
+        const speed = 0.45 * delta;
+
+        if (length > 0.02) {
+          monster.x += (dx / length) * Math.min(speed, length);
+          monster.y += (dy / length) * Math.min(speed, length);
+        }
+
+        if (distance(monster, player) < 0.48) {
+          playing = false;
+          showMessage("Caught by the pink monster.");
+          setTimeout(() => loseScreen.classList.remove("hidden"), 250);
+        }
+      });
+    }
+
+    function updateAllies(delta) {
+      allies.forEach((ally) => {
+        if (!ally.scattered || !ally.target) return;
+        const next = findNextStep(ally, ally.target);
+        const dx = next.x - ally.x;
+        const dy = next.y - ally.y;
+        const length = Math.hypot(dx, dy);
+        const speed = 1.05 * delta;
+        if (length > 0.03) {
+          ally.x += (dx / length) * Math.min(speed, length);
+          ally.y += (dy / length) * Math.min(speed, length);
+        }
+        if (distance(ally, ally.target) < 0.25) {
+          ally.scattered = false;
+          ally.horns = false;
+        }
+      });
+    }
+
+    function castRay(angle) {
+      const sin = Math.sin(angle);
+      const cos = Math.cos(angle);
+      let distanceTravelled = 0;
+
+      while (distanceTravelled < maxDepth) {
+        const x = player.x + cos * distanceTravelled;
+        const y = player.y + sin * distanceTravelled;
+        if (isWall(x, y)) {
+          return { depth: distanceTravelled, x, y };
+        }
+        distanceTravelled += 0.08;
+      }
+
+      return { depth: maxDepth, x: player.x + cos * maxDepth, y: player.y + sin * maxDepth };
+    }
+
+    function drawBackground(width, height) {
+      if (endingMode) {
+        drawFlowerField(width, height);
+        return;
+      }
+
+      const horizon = height * 0.56;
+      const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+      sky.addColorStop(0, "#78caff");
+      sky.addColorStop(0.62, "#b9e8ff");
+      sky.addColorStop(1, "#fff4ba");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, horizon);
+
+      drawSkyObject(0.9, height * 0.16, Math.min(width, height) * 0.105, "sun");
+      drawSkyObject(-0.45, height * 0.16, Math.min(width, height) * 0.09, "cloud");
+      drawSkyObject(0.15, height * 0.10, Math.min(width, height) * 0.065, "cloud");
+      drawSkyObject(1.55, height * 0.30, Math.min(width, height) * 0.055, "cloud");
+
+      const floor = ctx.createLinearGradient(0, height * 0.52, 0, height);
+      floor.addColorStop(0, "#e8c7bd");
+      floor.addColorStop(1, "#8c5d4f");
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, height * 0.52, width, height * 0.48);
+    }
+
+    function drawSkyObject(worldAngle, y, size, type) {
+      const width = window.innerWidth;
+      const relative = normalizeAngle(worldAngle - player.angle);
+      if (Math.abs(relative) > Math.PI * 0.62) return;
+      const x = width * (0.5 + relative / (Math.PI * 1.24));
+      if (type === "sun") {
+        drawPhotoSun(x, y, size);
+      } else {
+        drawCloud(x, y, size);
+      }
+    }
+
+    function drawFlowerField(width, height) {
+      const age = Math.max(0, performance.now() - endingStartedAt);
+      const white = Math.max(0, 1 - age / 1800);
+      const sky = ctx.createLinearGradient(0, 0, 0, height * 0.58);
+      sky.addColorStop(0, "#8ed8ff");
+      sky.addColorStop(1, "#f8fbff");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height * 0.58);
+      drawCloud(width * 0.22, height * 0.16, Math.min(width, height) * 0.08);
+      drawCloud(width * 0.72, height * 0.20, Math.min(width, height) * 0.09);
+      ctx.fillStyle = "#5fc76b";
+      ctx.fillRect(0, height * 0.55, width, height * 0.45);
+      for (let i = 0; i < 90; i += 1) {
+        const x = (i * 47) % width;
+        const y = height * 0.58 + ((i * 31) % Math.floor(height * 0.38));
+        ctx.fillStyle = ["#fff7a8", "#ff9ad5", "#ffffff", "#ffd35c"][i % 4];
+        ctx.beginPath();
+        ctx.arc(x, y, 3 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#e85d75";
+      ctx.lineWidth = 5;
+      ctx.textAlign = "center";
+      ctx.font = `${Math.max(28, width * 0.055)}px Trebuchet MS, sans-serif`;
+      ctx.strokeText("I love you", width / 2, height * 0.18);
+      ctx.fillText("I love you", width / 2, height * 0.18);
+      if (white > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${white})`;
+        ctx.fillRect(0, 0, width, height);
+      }
+    }
+
+    function drawCloud(x, y, size) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.shadowColor = "rgba(72, 151, 204, 0.16)";
+      ctx.shadowBlur = size * 0.22;
+      ctx.beginPath();
+      ctx.arc(x - size * 0.5, y + size * 0.08, size * 0.34, 0, Math.PI * 2);
+      ctx.arc(x - size * 0.16, y - size * 0.12, size * 0.45, 0, Math.PI * 2);
+      ctx.arc(x + size * 0.28, y + size * 0.02, size * 0.38, 0, Math.PI * 2);
+      ctx.arc(x + size * 0.58, y + size * 0.12, size * 0.27, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPhotoSun(x, y, radius) {
+      ctx.save();
+      const glow = ctx.createRadialGradient(x, y, radius * 0.72, x, y, radius * 1.75);
+      glow.addColorStop(0, "rgba(255, 239, 112, 0.84)");
+      glow.addColorStop(1, "rgba(255, 239, 112, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 1.75, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.clip();
+      if (sunPhoto.complete && sunPhoto.naturalWidth) {
+        const scale = Math.max((radius * 2) / sunPhoto.naturalWidth, (radius * 2) / sunPhoto.naturalHeight);
+        const drawW = sunPhoto.naturalWidth * scale;
+        const drawH = sunPhoto.naturalHeight * scale;
+        ctx.drawImage(sunPhoto, x - drawW / 2, y - drawH / 2, drawW, drawH);
+      } else {
+        ctx.fillStyle = "#f6d7d8";
+        ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+      ctx.restore();
+
+      ctx.strokeStyle = "#fff49a";
+      ctx.lineWidth = Math.max(3, radius * 0.08);
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawWalls(width, height) {
+      const depthBuffer = [];
+      const columns = Math.ceil(width / 8);
+      const columnWidth = width / columns + 1;
+
+      for (let column = 0; column < columns; column += 1) {
+        const rayAngle = player.angle - fov / 2 + (column / columns) * fov;
+        const ray = castRay(rayAngle);
+        const correctedDepth = Math.max(0.001, ray.depth * Math.cos(rayAngle - player.angle));
+        const wallHeight = Math.min(height * 1.55, height / correctedDepth);
+        const shade = Math.max(0.25, 1 - correctedDepth / maxDepth);
+        const x = column * columnWidth;
+        const y = height / 2 - wallHeight / 2;
+
+        const brickShift = (Math.floor(ray.x * 2.2) + Math.floor(ray.y * 2.2)) % 2 ? 12 : -6;
+        ctx.fillStyle = `rgb(${Math.floor(150 * shade + 64 + brickShift)}, ${Math.floor(74 * shade + 48)}, ${Math.floor(68 * shade + 42)})`;
+        ctx.fillRect(x, y, columnWidth, wallHeight);
+
+        const brickRows = Math.max(4, Math.floor(wallHeight / 34));
+        const rowHeight = wallHeight / brickRows;
+        ctx.strokeStyle = `rgba(75, 45, 38, ${0.34 + shade * 0.22})`;
+        ctx.lineWidth = 1;
+        for (let row = 1; row < brickRows; row += 1) {
+          const lineY = y + row * rowHeight;
+          ctx.beginPath();
+          ctx.moveTo(x, lineY);
+          ctx.lineTo(x + columnWidth, lineY);
+          ctx.stroke();
+        }
+        const mortarOffset = (Math.floor(ray.y * 4) % 2) * columnWidth * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x + columnWidth * 0.5 - mortarOffset, y);
+        ctx.lineTo(x + columnWidth * 0.5 - mortarOffset, y + wallHeight);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(238, 197, 187, ${0.1 + shade * 0.08})`;
+        ctx.fillRect(x, y, Math.max(1, columnWidth * 0.18), wallHeight);
+        depthBuffer[column] = correctedDepth;
+      }
+
+      return { depthBuffer, columns, columnWidth };
+    }
+
+    function drawSprite(sprite, type, renderInfo) {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const dx = sprite.x - player.x;
+      const dy = sprite.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      const relativeAngle = normalizeAngle(Math.atan2(dy, dx) - player.angle);
+      if (Math.abs(relativeAngle) > fov * 0.78 || dist < 0.05 || (!endingMode && !canSee(sprite))) return;
+
+      const screenX = (0.5 + relativeAngle / fov) * width;
+      const scale = type === "npc" ? 0.78 : type === "monster" ? 0.68 : 0.58;
+      const lift = type === "npc" ? 0.58 : type === "monster" ? 0.5 : 0.42;
+      const size = Math.min(height * 0.76, height / dist * scale);
+      const top = height / 2 - size * lift;
+      const column = Math.max(0, Math.min(renderInfo.columns - 1, Math.floor(screenX / renderInfo.columnWidth)));
+      if (renderInfo.depthBuffer[column] < dist - 0.25) return;
+
+      ctx.save();
+      ctx.translate(screenX, top + size / 2);
+      if (type === "npc" || type === "ally") {
+        drawPersonSprite(size, sprite);
+      } else if (type === "monster") {
+        drawMonster(size);
+      } else if (type === "exit") {
+        drawExit(size);
+      } else if (type === "key") {
+        drawKey(size);
+      } else {
+        drawChest(size);
+      }
+      ctx.restore();
+    }
+
+    function drawChest(size) {
+      ctx.fillStyle = "#6d3d36";
+      ctx.fillRect(-size * 0.34, size * 0.02, size * 0.68, size * 0.34);
+      ctx.fillStyle = "#b86f78";
+      ctx.fillRect(-size * 0.38, -size * 0.12, size * 0.76, size * 0.22);
+      ctx.fillStyle = "#f2d6cf";
+      ctx.fillRect(-size * 0.06, -size * 0.13, size * 0.12, size * 0.5);
+      ctx.fillStyle = "#fbf3ee";
+      ctx.fillRect(-size * 0.3, -size * 0.08, size * 0.2, size * 0.05);
+      ctx.fillRect(size * 0.1, -size * 0.08, size * 0.2, size * 0.05);
+    }
+
+    function drawPersonSprite(size, sprite) {
+      const talkingFrame = nellyIsTalking && Math.floor(Date.now() / 180) % 2 === 0;
+      const image = sprite.image === "pim" ? pimPhoto : sprite.image === "puk" ? pukPhoto : (talkingFrame ? nellyTalking : nellyDefault);
+      const frameWidth = size * 0.58;
+      const frameHeight = size * 0.78;
+      const x = -frameWidth / 2;
+      const y = -frameHeight * 0.56;
+
+      ctx.save();
+      ctx.fillStyle = "#fbf3ee";
+      ctx.strokeStyle = "#b86f78";
+      ctx.lineWidth = Math.max(3, size * 0.025);
+      ctx.beginPath();
+      ctx.roundRect(x - size * 0.035, y - size * 0.035, frameWidth + size * 0.07, frameHeight + size * 0.07, size * 0.05);
+      ctx.fill();
+      ctx.stroke();
+      ctx.clip();
+
+      if (image.complete && image.naturalWidth) {
+        ctx.drawImage(image, x, y, frameWidth, frameHeight);
+      } else {
+        ctx.fillStyle = "#b86f78";
+        ctx.fillRect(x, y, frameWidth, frameHeight);
+      }
+      ctx.restore();
+
+      if (sprite.horns) {
+        drawDevilHorns(size, y, frameWidth);
+      }
+
+      ctx.fillStyle = "#fbf3ee";
+      ctx.font = `${Math.max(12, size * 0.09)}px Trebuchet MS, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.lineWidth = Math.max(3, size * 0.012);
+      ctx.strokeStyle = "#5b2606";
+      ctx.strokeText(sprite.name || "Nelly", 0, y + frameHeight + size * 0.11);
+      ctx.fillText(sprite.name || "Nelly", 0, y + frameHeight + size * 0.11);
+
+      if (activeSpeech && activeSpeech.speaker === sprite.name) {
+        drawSpeechBubble(activeSpeech.text, y - size * 0.08, size);
+      }
+    }
+
+    function drawSpeechBubble(text, anchorY, size) {
+      const maxWidth = Math.min(window.innerWidth * 0.72, Math.max(190, size * 1.12));
+      const fontSize = Math.max(12, Math.min(18, size * 0.075));
+      const padding = fontSize * 0.72;
+      const lineHeight = fontSize * 1.25;
+      ctx.font = `900 ${fontSize}px Trebuchet MS, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const words = text.split(" ");
+      const lines = [];
+      let line = "";
+      words.forEach((word) => {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > maxWidth - padding * 2 && line) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      });
+      if (line) lines.push(line);
+
+      const bubbleWidth = Math.min(maxWidth, Math.max(...lines.map((item) => ctx.measureText(item).width)) + padding * 2);
+      const bubbleHeight = lines.length * lineHeight + padding * 2;
+      const x = -bubbleWidth / 2;
+      const y = anchorY - bubbleHeight;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(251, 243, 238, 0.97)";
+      ctx.strokeStyle = "#b86f78";
+      ctx.lineWidth = Math.max(2, size * 0.012);
+      ctx.beginPath();
+      ctx.roundRect(x, y, bubbleWidth, bubbleHeight, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-10, y + bubbleHeight - 1);
+      ctx.lineTo(0, y + bubbleHeight + 12);
+      ctx.lineTo(10, y + bubbleHeight - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#3f2522";
+      lines.forEach((item, index) => {
+        ctx.fillText(item, 0, y + padding + lineHeight * (index + 0.5));
+      });
+      ctx.restore();
+    }
+
+    function drawDevilHorns(size, y, frameWidth) {
+      ctx.fillStyle = "#c51d2f";
+      ctx.strokeStyle = "#611018";
+      ctx.lineWidth = Math.max(2, size * 0.015);
+      const hornY = y - size * 0.03;
+      [[-1, -frameWidth * 0.22], [1, frameWidth * 0.22]].forEach(([dir, x]) => {
+        ctx.beginPath();
+        ctx.moveTo(x, hornY + size * 0.08);
+        ctx.quadraticCurveTo(x + dir * size * 0.04, hornY - size * 0.12, x + dir * size * 0.16, hornY - size * 0.18);
+        ctx.quadraticCurveTo(x + dir * size * 0.1, hornY + size * 0.02, x, hornY + size * 0.08);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+
+    function drawKey(size) {
+      ctx.strokeStyle = "#ffe56a";
+      ctx.fillStyle = "#fff1a0";
+      ctx.lineWidth = Math.max(4, size * 0.06);
+      ctx.beginPath();
+      ctx.arc(-size * 0.18, -size * 0.05, size * 0.13, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.05, -size * 0.05);
+      ctx.lineTo(size * 0.32, -size * 0.05);
+      ctx.lineTo(size * 0.32, size * 0.08);
+      ctx.moveTo(size * 0.16, -size * 0.05);
+      ctx.lineTo(size * 0.16, size * 0.08);
+      ctx.stroke();
+    }
+
+    function drawMonster(size) {
+      ctx.fillStyle = "#c78291";
+      ctx.strokeStyle = "#7d3f47";
+      ctx.lineWidth = Math.max(2, size * 0.025);
+
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.13, -size * 0.38, size * 0.26, size * 0.62, size * 0.13);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#d8a0aa";
+      ctx.beginPath();
+      ctx.arc(0, -size * 0.42, size * 0.16, Math.PI, 0);
+      ctx.arc(0, -size * 0.32, size * 0.16, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#bd7586";
+      ctx.beginPath();
+      ctx.arc(-size * 0.13, size * 0.27, size * 0.13, 0, Math.PI * 2);
+      ctx.arc(size * 0.13, size * 0.27, size * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fbf3ee";
+      ctx.beginPath();
+      ctx.arc(-size * 0.05, -size * 0.26, size * 0.025, 0, Math.PI * 2);
+      ctx.arc(size * 0.05, -size * 0.26, size * 0.025, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#5f1737";
+      ctx.beginPath();
+      ctx.arc(0, -size * 0.18, size * 0.05, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
+
+    function drawExit(size) {
+      ctx.fillStyle = "#55a262";
+      ctx.fillRect(-size * 0.36, -size * 0.34, size * 0.72, size * 0.82);
+      ctx.fillStyle = "#b7ef89";
+      ctx.fillRect(-size * 0.24, -size * 0.22, size * 0.48, size * 0.1);
+      ctx.fillRect(-size * 0.24, size * 0.05, size * 0.48, size * 0.1);
+      ctx.fillStyle = "#f6d7d8";
+      ctx.beginPath();
+      ctx.arc(size * 0.22, size * 0.02, size * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawMiniMap(width, height) {
+      const size = Math.min(148, width * 0.32, height * 0.24);
+      const cell = size / maze.length;
+      const x0 = width - size - 12;
+      const y0 = height - size - 12;
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = "#fbf3ee";
+      ctx.fillRect(x0 - 5, y0 - 5, size + 10, size + 10);
+      ctx.globalAlpha = 1;
+      maze.forEach((row, y) => {
+        [...row].forEach((tile, x) => {
+          ctx.fillStyle = tile === "#" ? "#9f5f59" : tile === "E" ? "#72a66b" : "#ead7cf";
+          ctx.fillRect(x0 + x * cell, y0 + y * cell, cell + 0.2, cell + 0.2);
+        });
+      });
+      chests.filter((chest) => !chest.found).forEach((chest) => {
+        ctx.fillStyle = "#7b3c11";
+        ctx.fillRect(x0 + chest.x * cell - cell * 0.35, y0 + chest.y * cell - cell * 0.35, cell * 0.7, cell * 0.7);
+      });
+      monsters.forEach((monster) => {
+        ctx.fillStyle = "#bd7586";
+        ctx.beginPath();
+        ctx.arc(x0 + monster.x * cell, y0 + monster.y * cell, cell * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      if (bossKey && !bossKey.found && bossIntroDone) {
+        ctx.fillStyle = "#ffe56a";
+        ctx.fillRect(x0 + bossKey.x * cell - cell * 0.35, y0 + bossKey.y * cell - cell * 0.35, cell * 0.7, cell * 0.7);
+      }
+      allies.forEach((ally) => {
+        ctx.fillStyle = ally.image === "nelly" ? "#b86f78" : "#7a6254";
+        ctx.beginPath();
+        ctx.arc(x0 + ally.x * cell, y0 + ally.y * cell, cell * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = "#2b1b08";
+      ctx.beginPath();
+      ctx.arc(x0 + player.x * cell, y0 + player.y * cell, cell * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#2b1b08";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0 + player.x * cell, y0 + player.y * cell);
+      ctx.lineTo(x0 + (player.x + Math.cos(player.angle) * 0.8) * cell, y0 + (player.y + Math.sin(player.angle) * 0.8) * cell);
+      ctx.stroke();
+    }
+
+    function render() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      drawBackground(width, height);
+      if (endingMode) {
+        const renderInfo = { depthBuffer: Array(Math.ceil(width / 8)).fill(99), columns: Math.ceil(width / 8), columnWidth: width / Math.ceil(width / 8) + 1 };
+        allies.forEach((ally) => drawSprite({ ...ally, type: "ally" }, "ally", renderInfo));
+        return;
+      }
+
+      const renderInfo = drawWalls(width, height);
+      const sprites = [
+        ...chests.filter((chest) => !chest.found).map((chest) => ({ ...chest, type: "chest" })),
+        ...(bossKey && !bossKey.found && bossIntroDone ? [{ ...bossKey, type: "key" }] : []),
+        ...monsters.map((monster) => ({ ...monster, type: "monster" })),
+        ...allies.map((ally) => ({ ...ally, type: "ally" })),
+        { ...exit, type: "exit" }
+      ].sort((a, b) => distance(player, b) - distance(player, a));
+
+      sprites.forEach((sprite) => drawSprite(sprite, sprite.type, renderInfo));
+      drawMiniMap(width, height);
+    }
+
+    function update(timestamp) {
+      if (lastFrame && timestamp - lastFrame < 33) {
+        requestAnimationFrame(update);
+        return;
+      }
+
+      const delta = Math.min(0.05, (timestamp - lastFrame) / 1000 || 0);
+      lastFrame = timestamp;
+
+      if (playing) {
+        if (activeSpeech && performance.now() >= activeSpeech.until) {
+          activeSpeech = null;
+          nellyIsTalking = false;
+        }
+        const moveSpeed = 2.1 * delta;
+        const turnSpeed = 2.4 * delta;
+        if (keys.forward) move(moveSpeed);
+        if (keys.back) move(-moveSpeed);
+        if (keys.left) turn(-turnSpeed);
+        if (keys.right) turn(turnSpeed);
+        if (Math.abs(joystickState.y) > 0.08) move(-joystickState.y * moveSpeed);
+        if (Math.abs(joystickState.x) > 0.08) strafe(joystickState.x * moveSpeed);
+        updateMonsters(delta);
+        updateAllies(delta);
+        collectNearbyChests();
+        updateTalkButton();
+        checkWin();
+      }
+
+      render();
+      requestAnimationFrame(update);
+    }
+
+    function setAction(action, active) {
+      keys[action] = active;
+      const button = document.querySelector(`[data-action="${action}"]`);
+      if (button) button.classList.toggle("active", active);
+    }
+
+    document.addEventListener("keydown", (event) => {
+      const map = {
+        ArrowUp: "forward",
+        w: "forward",
+        W: "forward",
+        ArrowDown: "back",
+        s: "back",
+        S: "back",
+        ArrowLeft: "left",
+        a: "left",
+        A: "left",
+        ArrowRight: "right",
+        d: "right",
+        D: "right"
+      };
+      if (map[event.key]) {
+        event.preventDefault();
+        setAction(map[event.key], true);
+      }
+      if (event.key === "e" || event.key === "E") {
+        event.preventDefault();
+        talkToNelly();
+      }
+    });
+
+    document.addEventListener("keyup", (event) => {
+      const map = {
+        ArrowUp: "forward",
+        w: "forward",
+        W: "forward",
+        ArrowDown: "back",
+        s: "back",
+        S: "back",
+        ArrowLeft: "left",
+        a: "left",
+        A: "left",
+        ArrowRight: "right",
+        d: "right",
+        D: "right"
+      };
+      if (map[event.key]) setAction(map[event.key], false);
+    });
+
+    function updateJoystick(event) {
+      const rect = joystick.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxDistance = rect.width * 0.34;
+      const dx = event.clientX - centerX;
+      const dy = event.clientY - centerY;
+      const distance = Math.min(maxDistance, Math.hypot(dx, dy));
+      const angle = Math.atan2(dy, dx);
+      const knobX = Math.cos(angle) * distance;
+      const knobY = Math.sin(angle) * distance;
+      joystickState.x = knobX / maxDistance;
+      joystickState.y = knobY / maxDistance;
+      joystickKnob.style.transform = `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`;
+    }
+
+    function resetJoystick() {
+      joystickState.active = false;
+      joystickState.pointerId = null;
+      joystickState.x = 0;
+      joystickState.y = 0;
+      joystickKnob.style.transform = "translate(-50%, -50%)";
+    }
+
+    joystick.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      joystickState.active = true;
+      joystickState.pointerId = event.pointerId;
+      joystick.setPointerCapture(event.pointerId);
+      updateJoystick(event);
+    });
+
+    joystick.addEventListener("pointermove", (event) => {
+      if (!joystickState.active || event.pointerId !== joystickState.pointerId) return;
+      event.preventDefault();
+      updateJoystick(event);
+    });
+
+    joystick.addEventListener("pointerup", (event) => {
+      if (event.pointerId === joystickState.pointerId) resetJoystick();
+    });
+
+    joystick.addEventListener("pointercancel", resetJoystick);
+
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse") return;
+      if (event.clientX < window.innerWidth * 0.35) return;
+      lookState.active = true;
+      lookState.pointerId = event.pointerId;
+      lookState.lastX = event.clientX;
+      canvas.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (!lookState.active || event.pointerId !== lookState.pointerId) return;
+      event.preventDefault();
+      const dx = event.clientX - lookState.lastX;
+      lookState.lastX = event.clientX;
+      turn(dx * 0.006);
+    });
+
+    canvas.addEventListener("pointerup", (event) => {
+      if (event.pointerId === lookState.pointerId) {
+        lookState.active = false;
+        lookState.pointerId = null;
+      }
+    });
+
+    canvas.addEventListener("pointercancel", () => {
+      lookState.active = false;
+      lookState.pointerId = null;
+    });
+
+    talkButton.addEventListener("click", talkToNelly);
+
+    startButton.addEventListener("click", () => {
+      startScreen.classList.add("hidden");
+      resetGame(0);
+    });
+
+    againButton.addEventListener("click", () => {
+      winScreen.classList.add("hidden");
+      resetGame(0);
+    });
+
+    homeButton.addEventListener("click", () => {
+      window.location.href = "https://sites.google.com/view/for-nand/homepage";
+    });
+
+    retryButton.addEventListener("click", () => {
+      loseScreen.classList.add("hidden");
+      resetGame(currentLevelIndex);
+    });
+
+    restartFirstButton.addEventListener("click", () => {
+      loseScreen.classList.add("hidden");
+      resetGame(0);
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    resetGame(0);
+    playing = false;
+    talkButton.style.display = "none";
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
